@@ -67,6 +67,12 @@ button.jp-mod-styled.jp-mod-accept.motor-control-validation-button {
   cursor: pointer;
 }
 
+button.jp-mod-styled.jp-mod-warn.motor-control-validation-button {
+  margin-left: auto;
+  height: 48px;
+  cursor: pointer;
+}
+
 .motor-control-validation-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;

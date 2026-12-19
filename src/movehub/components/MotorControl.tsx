@@ -26,6 +26,8 @@ export interface IMotorControlProps extends IMoveHubPanelProps {
   port?: MotorPort;
   title?: string;
   subtitle?: string;
+  /** Device type reported by the hub for this port, shown as subtitle. */
+  deviceType?: string;
   /** Display the current angle without the controls to operate the motor. */
   readOnly?: boolean;
 }
@@ -34,9 +36,8 @@ export default function MotorControl({
   device,
   port = 'A',
   title = `Port ${port}`,
-  subtitle = port === 'A' || port === 'B'
-    ? 'Integrated Motor'
-    : 'External Motor',
+  subtitle,
+  deviceType,
   readOnly = false
 }: IMotorControlProps) {
   const [deviceState, setDeviceState] = useState<DeviceInfo>(defaultDeviceInfo);
@@ -102,9 +103,14 @@ export default function MotorControl({
     }
   };
 
+  const displaySubtitle = deviceType ?? subtitle;
+
   return (
     <section className="dashboard-card">
-      <h2 className="dashboard-card-title">Port {port}</h2>
+      <h2 className="dashboard-card-title">{title}</h2>
+      {displaySubtitle !== undefined && (
+        <div className="dashboard-card-subtitle">{displaySubtitle}</div>
+      )}
       <section className="motor-control">
         <div className="motor-control-header">
           <div

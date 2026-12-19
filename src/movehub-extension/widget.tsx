@@ -200,6 +200,20 @@ export class MoveHubModel extends DOMWidgetModel {
                 );
                 break;
 
+              case 'motor-power':
+                job = this.movehub.motorPowerJob(
+                  content.data.port,
+                  content.data.power
+                );
+                break;
+
+              case 'motor-power-multi':
+                job = this.movehub.motorPowerMultiJob(
+                  content.data.power_a,
+                  content.data.power_b
+                );
+                break;
+
               case 'set-led':
                 job = this.movehub.ledJob(content.data.color);
                 break;

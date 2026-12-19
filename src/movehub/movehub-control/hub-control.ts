@@ -63,6 +63,47 @@ class HubControl {
     this.hub = hub;
     this.deviceInfo.connected = true;
 
+    // Expose the device type of each port. Port info messages arrive
+    // before the connect event, so initialize from the ports already
+    // reported by the hub, then keep the info up to date on hot-plug.
+    const portNames = Object.keys(this.deviceInfo.ports);
+    for (const [portNum, info] of Object.entries(this.hub.ports)) {
+      const port = this.hub.num2port[Number(portNum)];
+      if (port && portNames.includes(port)) {
+        this.deviceInfo.ports[port as keyof DeviceInfo['ports']].deviceType =
+          info.deviceType;
+      }
+    }
+    this.hub.emitter.on(
+      'portInfo',
+      (info: { port: string | undefined; deviceType: string | undefined }) => {
+        if (info.port && portNames.includes(info.port)) {
+          this.deviceInfo.ports[
+            info.port as keyof DeviceInfo['ports']
+          ].deviceType = info.deviceType;
+        }
+      }
+    );
+    this.hub.emitter.on(
+      'portDistance',
+      (info: { port: string | undefined; distance: number }) => {
+        if (info.port && portNames.includes(info.port)) {
+          this.deviceInfo.ports[
+            info.port as keyof DeviceInfo['ports']
+          ].distance = info.distance;
+        }
+      }
+    );
+    this.hub.emitter.on(
+      'portColor',
+      (info: { port: string | undefined; color: string }) => {
+        if (info.port && portNames.includes(info.port)) {
+          this.deviceInfo.ports[info.port as keyof DeviceInfo['ports']].color =
+            info.color;
+        }
+      }
+    );
+
     this.hub.emitter.on('error', (err: any) => {
       this.deviceInfo.err = err;
     });

@@ -36,6 +36,21 @@ export type TurnDirection = 'left' | 'right';
 export type Port = {
   action: string | undefined;
   value: number | string;
+  /**
+   * Device type reported by the hub for this port, using the descriptions
+   * from the LEGO Wireless Protocol documentation (section 3.7.4
+   * "IO Type ID"), e.g. 'External Motor with Tacho' (external servo
+   * motor), 'Internal Motor with Tacho' (built-in servo motor), 'Motor'
+   * or 'System Train Motor' (plain power motors without tacho),
+   * 'Vision Sensor' (color & distance sensor), 'Internal Tilt' or
+   * 'RGB Light'. Undefined until the hub reports the port (e.g. before
+   * connecting) or when the device type is unknown.
+   */
+  deviceType?: string;
+  /** Last distance reported by a vision sensor on this port, in mm. */
+  distance?: number;
+  /** Last color reported by a vision sensor on this port. */
+  color?: string;
 };
 
 /** Information from Lego Boost motors and sensors */
