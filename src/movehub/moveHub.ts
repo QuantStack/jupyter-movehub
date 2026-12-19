@@ -365,6 +365,115 @@ export class MoveHub extends BluetoothManager.Device {
   }
 
   /**
+   * Start a motor at a given power (unregulated PWM). Works on any motor:
+   * the only command plain power motors accept, and on servo motors a raw
+   * duty cycle that bypasses their speed and position regulation. The
+   * motor keeps running until a new command is sent on the port.
+   * @param {string|number} port possible string values: `A`, `B`, `AB`, `C`, `D`.
+   * @param {number} [power=100] motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise. 0 stops the motor (float).
+   */
+  motorPower(port: string | number, power: number = 100): void {
+    if (!this.preCheck()) {
+      return;
+    }
+    this.hub.motorPower(port, power);
+  }
+
+  /**
+   * Start a motor at a given power (unregulated PWM)
+   * @method MoveHub#motorPowerJob
+   * @param {string|number} port possible string values: `A`, `B`, `AB`, `C`, `D`.
+   * @param {number} [power=100] motor power percentage from `-100` to `100`. 0 stops the motor (float).
+   * @returns {IScheduledJobHandle} handle with the job promise and cancel function
+   */
+  motorPowerJob(
+    port: string | number,
+    power: number = 100
+  ): IScheduledJobHandle {
+    return this.scheduler.run(
+      portsForTask(port),
+      () => this.hub.motorPowerAsync(port, power),
+      () => this.hub.motorPower(port, 0)
+    );
+  }
+
+  /**
+   * Start a motor at a given power (unregulated PWM). Works on any motor:
+   * the only command plain power motors accept, and on servo motors a raw
+   * duty cycle that bypasses their speed and position regulation.
+   * @method MoveHub#motorPowerAsync
+   * @param {string|number} port possible string values: `A`, `B`, `AB`, `C`, `D`.
+   * @param {number} [power=100] motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise. 0 stops the motor (float).
+   * @returns {Promise}
+   */
+  async motorPowerAsync(
+    port: string | number,
+    power: number = 100
+  ): Promise<void> {
+    if (!this.preCheck()) {
+      return;
+    }
+    await this.motorPowerJob(port, power).promise;
+  }
+
+  /**
+   * Start both built-in motors (A and B) at given powers (unregulated PWM),
+   * synchronously via the joint `AB` port. Also valid on the built-in
+   * servo motors, bypassing their speed and position regulation.
+   * @param {number} powerA motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise.
+   * @param {number} powerB motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise.
+   */
+  motorPowerMulti(powerA: number = 100, powerB: number = 100): void {
+    if (!this.preCheck()) {
+      return;
+    }
+    this.hub.motorPowerMulti(powerA, powerB);
+  }
+
+  /**
+   * Start both built-in motors (A and B) at given powers (unregulated PWM)
+   * @method MoveHub#motorPowerMultiJob
+   * @param {number} [powerA=100] motor power percentage from `-100` to `100`
+   * @param {number} [powerB=100] motor power percentage from `-100` to `100`
+   * @returns {IScheduledJobHandle} handle with the job promise and cancel function
+   */
+  motorPowerMultiJob(
+    powerA: number = 100,
+    powerB: number = 100
+  ): IScheduledJobHandle {
+    return this.scheduler.run(
+      ['A', 'B'],
+      () => this.hub.motorPowerMultiAsync(powerA, powerB),
+      () => this.hub.motorPowerMulti(0, 0)
+    );
+  }
+
+  /**
+   * Start both built-in motors (A and B) at given powers (unregulated PWM),
+   * synchronously via the joint `AB` port. Also valid on the built-in
+   * servo motors, bypassing their speed and position regulation.
+   * @method MoveHub#motorPowerMultiAsync
+   * @param {number} [powerA=100] motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise.
+   * @param {number} [powerB=100] motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise.
+   * @returns {Promise}
+   */
+  async motorPowerMultiAsync(
+    powerA: number = 100,
+    powerB: number = 100
+  ): Promise<void> {
+    if (!this.preCheck()) {
+      return;
+    }
+    await this.motorPowerMultiJob(powerA, powerB).promise;
+  }
+
+  /**
    * Turn a motor by specific angle
    * @param {string|number} port possible string values: `A`, `B`, `AB`, `C`, `D`.
    * @param {number} angle - degrees to turn from `0` to `2147483647`

@@ -247,6 +247,50 @@ export class HubAsync extends Hub {
   }
 
   /**
+   * Start a motor at a given power (unregulated PWM). Works on any motor:
+   * the only command plain power motors accept, and on servo motors a raw
+   * duty cycle that bypasses their speed and position regulation. The
+   * motor keeps running until a new command is sent on the port; the
+   * promise resolves once the command has been written.
+   *
+   * @method Hub#motorPowerAsync
+   * @param {string|number} port possible string values: `A`, `B`, `AB`, `C`, `D`.
+   * @param {number} [power=100] motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise. 0 stops the motor (float).
+   * @returns {Promise}
+   */
+  motorPowerAsync(port: string | number, power: number = 100): Promise<any> {
+    return new Promise((resolve, _) => {
+      this.motorPower(port, power, () => {
+        setTimeout(resolve, CALLBACK_TIMEOUT_MS);
+      });
+    });
+  }
+
+  /**
+   * Start both built-in motors (A and B) at given powers (unregulated PWM),
+   * synchronously via the joint `AB` port. Also valid on the built-in
+   * servo motors, bypassing their speed and position regulation. The
+   * motors keep running until a new command is sent; the promise resolves
+   * once the command has been written.
+   *
+   * @method Hub#motorPowerMultiAsync
+   * @param {number} [powerA=100] motor power percentage from `-100` to `100`.
+   * @param {number} [powerB=100] motor power percentage from `-100` to `100`.
+   * @returns {Promise}
+   */
+  motorPowerMultiAsync(
+    powerA: number = 100,
+    powerB: number = 100
+  ): Promise<any> {
+    return new Promise((resolve, _) => {
+      this.motorPowerMulti(powerA, powerB, () => {
+        setTimeout(resolve, CALLBACK_TIMEOUT_MS);
+      });
+    });
+  }
+
+  /**
    * Wait until a motor command has completed on the given ports.
    *
    * Motor commands are sent with the command feedback flag set, so the hub

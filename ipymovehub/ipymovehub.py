@@ -247,7 +247,7 @@ class Sensor(object):
             raise NotImplementedError
 
 
-DEFAULT_PORT_INFO = {"action": "", "angle": 0}
+DEFAULT_PORT_INFO = {"action": "", "angle": 0, "deviceType": None, "distance": None, "color": None}
 
 DEFAULT_DEVICE_INFO = {
     "command_frame": 0,
@@ -290,6 +290,28 @@ class MoveHubWidget(DOMWidget):
     def connected(self):
         """Whether the Move Hub is connected."""
         return bool(self._device_info.get("connected", False))
+
+    @property
+    def port_device_types(self):
+        """Device types reported by the hub for each port.
+
+        Returns a dict mapping port names (``'A'``, ``'B'``, ``'AB'``,
+        ``'C'``, ``'D'``, ``'LED'``) to the device type description from
+        the LEGO Wireless Protocol documentation (section 3.7.4
+        "IO Type ID"), e.g. ``'External Motor with Tacho'`` for an
+        external servo motor, ``'Internal Motor with Tacho'`` for the
+        built-in motors, ``'Motor'`` or ``'System Train Motor'`` for
+        plain power motors without a rotation sensor, ``'Vision Sensor'``
+        for the color & distance sensor, or ``None`` when the hub has not
+        reported the port yet (e.g. before connecting) or the device type
+        is unknown.
+        """
+        ports = self._device_info.get("ports", {})
+        return {
+            name: info.get("deviceType")
+            for name, info in ports.items()
+            if isinstance(info, dict)
+        }
 
     def __init__(self, *args, **kwargs):
         super(MoveHubWidget, self).__init__(*args, **kwargs)
@@ -480,6 +502,50 @@ class MoveHubWidget(DOMWidget):
         
         return self._create_task(task_type="motor-time-multi", data={"seconds": seconds, "power_a": power_a, "power_b": power_b, "wait": wait})
         
+
+    def motor_power(self, port, power):
+        """
+            Start a motor at a given power (unregulated PWM):
+
+            Works on any motor. On power motors, which have no rotation
+            sensor, this is the only command they accept. On servo motors
+            it bypasses the speed and position regulation and drives the
+            motor with a raw PWM duty cycle, so the actual speed varies
+            with load and battery voltage. The motor keeps running at the
+            given power until a new command is sent on the port; `0` floats
+            the motor (coast stop). The returned task completes once the
+            command has been sent to the hub.
+
+            Args:
+                port (Port): The port of the motor.
+                power (int): The power of the motor, from `-100` to `100`.
+                    Negative values rotate counterclockwise, `0` stops the
+                    motor (float).
+
+        """
+        port = _validate_port(port)
+        _validate_power(power, "power")
+        return self._create_task(task_type="motor-power", data={"port": port, "power": power})
+
+    def motor_power_multi(self, power_a, power_b):
+        """
+            Start both built-in motors (A and B) at given powers:
+
+            Sends a single unregulated PWM command to the joint `AB` port
+            so both motors start synchronously. Also valid on the built-in
+            servo motors: the power command bypasses their speed and
+            position regulation. The motors keep running at the given
+            powers until a new command is sent. The returned task completes
+            once the command has been sent to the hub.
+
+            Args:
+                power_a (int): The power of motor A, from `-100` to `100`.
+                power_b (int): The power of motor B, from `-100` to `100`.
+
+        """
+        _validate_power(power_a, "power_a")
+        _validate_power(power_b, "power_b")
+        return self._create_task(task_type="motor-power-multi", data={"power_a": power_a, "power_b": power_b})
 
     def set_led(self, color):
         """ Set the color of the LED on the Boost Move Hub.

@@ -35,7 +35,15 @@ interface IRawData {
   [key: string]: number;
 }
 
-type Device = 'LED' | 'DISTANCE' | 'IMOTOR' | 'MOTOR' | 'TILT';
+// IO Type IDs from the LEGO Wireless Protocol documentation (section
+// 3.7.4 "IO Type ID") that the extension knows how to subscribe to or
+// parse. All known types are exposed through `num2type`; only the ones
+// listed here get subscriptions or sensor data parsing.
+const IO_TYPE_RGB_LIGHT = 0x17;
+const IO_TYPE_VISION_SENSOR = 0x25;
+const IO_TYPE_EXTERNAL_TACHO_MOTOR = 0x26;
+const IO_TYPE_INTERNAL_TACHO_MOTOR = 0x27;
+const IO_TYPE_INTERNAL_TILT = 0x28;
 
 type Port = 'A' | 'B' | 'C' | 'D' | 'AB' | 'LED' | 'TILT';
 
@@ -70,7 +78,7 @@ export class Hub {
   logDebug: (message?: any, ...optionalParams: any[]) => void;
   autoSubscribe: boolean = true;
   ports: { [key: string]: any };
-  num2type: { [key: number]: Device };
+  num2type: { [key: number]: string };
   port2num: { [key in Port]: number };
   num2port: { [key: number]: string };
   num2action: { [key: number]: string };
@@ -95,12 +103,52 @@ export class Hub {
     this.log = console.log;
     this.autoSubscribe = true;
     this.ports = {};
+    // IO Type IDs and their descriptions from the LEGO Wireless Protocol
+    // documentation (section 3.7.4 "IO Type ID"). The official list is
+    // marked "not guaranteed up to date", so it is extended with the
+    // community-documented types from the sharpbrick/powered-up
+    // DeviceType enum. Unknown IDs decode to undefined.
     this.num2type = {
-      23: 'LED',
-      37: 'DISTANCE',
-      38: 'IMOTOR',
-      39: 'MOTOR',
-      40: 'TILT'
+      // Official descriptions (LWP doc, section 3.7.4):
+      0x0001: 'Motor',
+      0x0002: 'System Train Motor',
+      0x0005: 'Button',
+      0x0014: 'Voltage',
+      0x0015: 'Current',
+      0x0016: 'Piezo Tone (Sound)',
+      0x0017: 'RGB Light',
+      0x0022: 'External Tilt Sensor',
+      0x0023: 'Motion Sensor',
+      0x0025: 'Vision Sensor',
+      0x0026: 'External Motor with Tacho',
+      0x0027: 'Internal Motor with Tacho',
+      0x0028: 'Internal Tilt',
+      // Community-documented types (sharpbrick/powered-up):
+      0x0008: 'LED Light',
+      0x0029: 'Duplo Train Base Motor',
+      0x002a: 'Duplo Train Base Speaker',
+      0x002b: 'Duplo Train Base Color Sensor',
+      0x002c: 'Duplo Train Base Speedometer',
+      0x002e: 'Technic Large Linear Motor',
+      0x002f: 'Technic XLarge Linear Motor',
+      0x0030: 'Technic Medium Angular Motor',
+      0x0031: 'Technic Large Angular Motor',
+      0x0036: 'Technic Medium Hub Gesture Sensor',
+      0x0037: 'Remote Control Button',
+      0x0038: 'Remote Control Rssi',
+      0x0039: 'Technic Medium Hub Accelerometer',
+      0x003a: 'Technic Medium Hub Gyro Sensor',
+      0x003b: 'Technic Medium Hub Tilt Sensor',
+      0x003c: 'Technic Medium Hub Temperature Sensor',
+      0x003d: 'Technic Color Sensor',
+      0x003e: 'Technic Distance Sensor',
+      0x003f: 'Technic Force Sensor',
+      0x0046: 'Mario Hub Debug',
+      0x0047: 'Mario Hub Accelerometer',
+      0x0049: 'Mario Hub Tag Sensor',
+      0x004a: 'Mario Hub Pants',
+      0x004b: 'Technic Medium Angular Motor Grey',
+      0x004c: 'Technic Large Angular Motor Grey'
     };
     this.port2num = {
       A: 0x00,
@@ -234,6 +282,10 @@ export class Hub {
             deviceType: this.num2type[data[5]],
             deviceTypeNum: data[5]
           };
+          this.emit('portInfo', {
+            port: this.num2port[data[3]],
+            deviceType: this.num2type[data[5]]
+          });
         } else if (data[4] === 0x02) {
           this.ports[data[3]] = {
             type: 'group',
@@ -241,6 +293,18 @@ export class Hub {
             deviceTypeNum: data[5],
             members: [data[7], data[8]]
           };
+          this.emit('portInfo', {
+            port: this.num2port[data[3]],
+            deviceType: this.num2type[data[5]]
+          });
+        } else if (data[4] === 0x00) {
+          // Device detached from the port: drop the cached port info so
+          // the exposed device type does not go stale.
+          delete this.ports[data[3]];
+          this.emit('portInfo', {
+            port: this.num2port[data[3]],
+            deviceType: undefined
+          });
         }
         break;
       }
@@ -287,13 +351,18 @@ export class Hub {
       this.logDebug('parseSensor unknown port 0x' + data[3].toString(16));
       return;
     }
-    switch (this.ports[data[3]].deviceType) {
-      case 'DISTANCE': {
+    switch (this.ports[data[3]].deviceTypeNum) {
+      case IO_TYPE_VISION_SENSOR: {
+        const port = this.num2port[data[3]];
+        const color = this.num2color[data[4]];
         /**
          * @event Hub#color
          * @param color {string}
          */
-        this.emit('color', this.num2color[data[4]]);
+        this.emit('color', color);
+        // Port-scoped variant, so that several vision sensors can be
+        // displayed independently (they can be attached to any port).
+        this.emit('portColor', { port, color });
         // TODO: improve distance calculation!
         let distance: number;
         if (data[7] > 0 && data[5] < 2) {
@@ -308,9 +377,10 @@ export class Hub {
          * @param distance {number} distance in millimeters
          */
         this.emit('distance', distance);
+        this.emit('portDistance', { port, distance });
         break;
       }
-      case 'TILT': {
+      case IO_TYPE_INTERNAL_TILT: {
         const roll = data.readInt8(4);
         const pitch = data.readInt8(5);
         const yaw = data.readInt8(6);
@@ -325,8 +395,8 @@ export class Hub {
         this.emit('tilt', { roll, pitch, yaw });
         break;
       }
-      case 'MOTOR':
-      case 'IMOTOR': {
+      case IO_TYPE_EXTERNAL_TACHO_MOTOR:
+      case IO_TYPE_INTERNAL_TACHO_MOTOR: {
         const angle = data.readInt32LE(4);
 
         /**
@@ -478,28 +548,76 @@ export class Hub {
     this.write(buf, callback);
   }
 
-  motorPowerCommand(port: any, power: number) {
-    this.write(this.encodeMotorPower(port, power));
+  /**
+   * Start a motor at a given power (unregulated PWM).
+   *
+   * Works on any motor: on plain power motors (IO types `Motor` and
+   * `System Train Motor`, no rotation sensor) this is the only command
+   * they accept; on servo motors (IO types `External Motor with Tacho`
+   * and `Internal Motor with Tacho`) it bypasses the speed and position
+   * regulation of `motorTime`/`motorAngle` and drives the motor with a
+   * raw PWM duty cycle. The motor keeps running at the given power until
+   * a new command is sent on the port.
+   *
+   * Implements the StartPower sub-command (0x01) of the output command
+   * (0x81) of the LEGO Wireless Protocol: the payload is a single signed
+   * byte, the PWM duty cycle. 0 floats the motor (coast stop).
+   *
+   * @param {string|number} port possible string values: `A`, `B`, `AB`, `C`, `D`.
+   * @param {number} power motor power percentage from `-100` to `100`. If a negative value is given
+   * rotation is counterclockwise. 0 stops the motor (float).
+   * @param {function} [callback]
+   */
+  motorPower(port: string | number, power: number, callback?: () => void) {
+    const portNum =
+      typeof port === 'string' ? this.port2num[port as Port] : port;
+    this.write(this.encodeMotorPower(portNum, power), callback);
   }
 
-  //[0x09, 0x00, 0x81, 0x39, 0x11, 0x07, 0x00, 0x64, 0x03]
-  encodeMotorPower(port: string | number, dutyCycle = 100) {
+  /**
+   * Start both built-in motors (A and B) at given powers (unregulated PWM).
+   *
+   * Sends a single command to the joint `AB` port so both motors start
+   * synchronously. Also valid on the built-in servo motors: the power
+   * command bypasses their speed and position regulation.
+   *
+   * Implements the dual StartPower sub-command (0x02) of the output command
+   * (0x81), sent to the joint `AB` port.
+   *
+   * @param {number} powerA motor power percentage from `-100` to `100`.
+   * @param {number} powerB motor power percentage from `-100` to `100`.
+   * @param {function} [callback]
+   */
+  motorPowerMulti(powerA: number, powerB: number, callback?: () => void) {
+    this.write(
+      this.encodeMotorPowerMulti(this.port2num['AB'], powerA, powerB),
+      callback
+    );
+  }
+
+  /**
+   * @deprecated use {@link Hub#motorPower} instead.
+   */
+  motorPowerCommand(port: any, power: number) {
+    this.motorPower(port, power);
+  }
+
+  // StartPower (Power): [len, 0x00, 0x81, port, 0x11, 0x01, power]
+  encodeMotorPower(port: string | number, power = 100) {
     const portNum =
       typeof port === 'string' ? this.port2num[port as Port] : port;
     // @ts-expect-error To be fixed
-    const buf = Buffer.from([
-      0x09,
-      0x00,
-      0x81,
-      portNum,
-      0x11,
-      0x07,
-      0x00,
-      0x64,
-      0x03
-    ]);
-    //buf.writeUInt16LE(seconds * 1000, 6);
-    buf.writeInt8(dutyCycle, 6);
+    const buf = Buffer.from([0x07, 0x00, 0x81, portNum, 0x11, 0x01, 0x00]);
+    buf.writeInt8(power, 6);
+    return buf;
+  }
+
+  // StartPower (Power1, Power2): [len, 0x00, 0x81, port, 0x11, 0x02, power1, power2]
+  encodeMotorPowerMulti(port: number, powerA = 100, powerB = 100) {
+    // @ts-expect-error To be fixed
+    const buf = Buffer.from([0x08, 0x00, 0x81, port, 0x11, 0x02, 0x00, 0x00]);
+    buf.writeInt8(powerA, 6);
+    buf.writeInt8(powerB, 7);
     return buf;
   }
 
@@ -625,18 +743,20 @@ export class Hub {
 
   subscribeAll() {
     Object.entries(this.ports).forEach(([port, data]) => {
-      if (data.deviceType === 'DISTANCE') {
-        this.subscribe(parseInt(port, 10), 8);
-      } else if (data.deviceType === 'TILT') {
-        this.subscribe(parseInt(port, 10), 4);
-      } else if (data.deviceType === 'IMOTOR') {
-        this.subscribe(parseInt(port, 10), 2);
-      } else if (data.deviceType === 'MOTOR') {
-        this.subscribe(parseInt(port, 10), 2);
-      } else if (data.deviceType === 'LED') {
-        this.subscribe(parseInt(port, 10), 2);
-      } else {
-        this.logDebug(`Port subscribtion not sent: ${port}`);
+      switch (data.deviceTypeNum) {
+        case IO_TYPE_VISION_SENSOR:
+          this.subscribe(parseInt(port, 10), 8);
+          break;
+        case IO_TYPE_INTERNAL_TILT:
+          this.subscribe(parseInt(port, 10), 4);
+          break;
+        case IO_TYPE_EXTERNAL_TACHO_MOTOR:
+        case IO_TYPE_INTERNAL_TACHO_MOTOR:
+        case IO_TYPE_RGB_LIGHT:
+          this.subscribe(parseInt(port, 10), 2);
+          break;
+        default:
+          this.logDebug(`Port subscribtion not sent: ${port}`);
       }
     });
   }

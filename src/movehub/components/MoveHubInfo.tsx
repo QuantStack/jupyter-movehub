@@ -2,15 +2,18 @@ import React from 'react';
 import { MoveHub } from '../moveHub';
 import DeviceInfoCard from './DeviceInfoCard';
 import Sensors from './Sensors';
-import MotorControl, { MotorPort } from './MotorControl';
+import PortDeviceWidget from './PortDeviceWidget';
+import { MotorPort } from './MotorControl';
 
 const PORTS: MotorPort[] = ['A', 'B', 'C', 'D'];
 
 /**
  * The Move Hub info cards shown by the notebook widget: sensors, device
- * information and the current angle of each port, without any controls
- * operating the motors. The port cards are stacked in a single column
- * next to the device and sensors cards.
+ * information and one read-only card per port. Each port card shows the
+ * name of the device type plugged in the port, and the current angle for
+ * tacho motors only, without any controls operating the devices. The port
+ * cards are stacked in a single column next to the device and sensors
+ * cards.
  */
 export default function MoveHubInfo({ moveHub }: { moveHub: MoveHub }) {
   return (
@@ -21,7 +24,12 @@ export default function MoveHubInfo({ moveHub }: { moveHub: MoveHub }) {
           <Sensors device={moveHub} />
           <div className="dashboard-ports">
             {PORTS.map(port => (
-              <MotorControl key={port} device={moveHub} port={port} readOnly />
+              <PortDeviceWidget
+                key={port}
+                device={moveHub}
+                port={port}
+                readOnly
+              />
             ))}
           </div>
         </div>

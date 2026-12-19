@@ -6,6 +6,7 @@ import { HubAsync } from '../movehub-control/hub/hubAsync';
 import { IThemeManager } from '@jupyterlab/apputils';
 import Sensors from './Sensors';
 import MotorControl from './MotorControl';
+import PortDeviceWidget from './PortDeviceWidget';
 import { MoveHubLed } from './MoveHubLed';
 import DualMotorControl from './DualMotorControl';
 import { Telecommand } from './Telecommand';
@@ -42,6 +43,8 @@ interface IBuildConfig {
   };
   telecommand: boolean;
   ports: MotorPort[];
+  /** Render a device-type-aware widget per port instead of a motor card. */
+  deviceAwarePorts?: boolean;
 }
 
 const BUILDS: Record<Build, IBuildConfig> = {
@@ -54,7 +57,8 @@ const BUILDS: Record<Build, IBuildConfig> = {
       validation2: 'Run'
     },
     telecommand: false,
-    ports: ['A', 'B', 'C', 'D']
+    ports: ['A', 'B', 'C', 'D'],
+    deviceAwarePorts: true
   },
   Vernie: {
     Component: VernieLed,
@@ -92,7 +96,7 @@ export function Dashboard({
   });
 
   const config = BUILDS[Build as Build] ?? BUILDS['Move Hub'];
-  const { Component, dual, telecommand, ports } = config;
+  const { Component, dual, telecommand, ports, deviceAwarePorts } = config;
   const props = { device, themeManager };
 
   return (
@@ -102,9 +106,13 @@ export function Dashboard({
         <Component {...props} />
         <DualMotorControl {...props} {...dual} />
         {telecommand && <Telecommand {...props} build={Build} />}
-        {ports.map(port => (
-          <MotorControl key={port} {...props} port={port} />
-        ))}
+        {ports.map(port =>
+          deviceAwarePorts ? (
+            <PortDeviceWidget key={port} device={device} port={port} />
+          ) : (
+            <MotorControl key={port} {...props} port={port} />
+          )
+        )}
       </div>
     </div>
   );
