@@ -132,10 +132,9 @@ class HubControl {
     });
 
     this.hub.emitter.on('tilt', (tilt: any) => {
-      const { roll, pitch, yaw } = tilt;
+      const { roll, pitch } = tilt;
       this.deviceInfo.tilt.roll = roll;
       this.deviceInfo.tilt.pitch = pitch;
-      this.deviceInfo.tilt.yaw = yaw;
     });
 
     this.hub.emitter.on(

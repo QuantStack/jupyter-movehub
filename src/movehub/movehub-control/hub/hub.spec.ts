@@ -239,7 +239,7 @@ describe('HubControl port device types', () => {
         D: { action: '', value: 0 },
         LED: { action: '', value: 0 }
       },
-      tilt: { roll: 0, pitch: 0, yaw: 0 },
+      tilt: { roll: 0, pitch: 0 },
       distance: 0,
       rssi: 0,
       color: '',

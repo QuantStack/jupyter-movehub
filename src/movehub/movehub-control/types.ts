@@ -63,7 +63,7 @@ export type DeviceInfo = {
     D: Port;
     LED: Port;
   };
-  tilt: { roll: number; pitch: number; yaw: number };
+  tilt: { roll: number; pitch: number };
   distance: number;
   rssi: number;
   color: string;
@@ -82,7 +82,7 @@ export type ControlData = {
   speed: number;
   turnAngle: number;
   turnDirection?: TurnDirection;
-  tilt: { roll: number; pitch: number; yaw: number };
+  tilt: { roll: number; pitch: number };
   /** Force state change manually */
   forceState: State | null;
   /** Manually toggle input mode */
