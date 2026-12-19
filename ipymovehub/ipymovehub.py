@@ -263,7 +263,7 @@ DEFAULT_DEVICE_INFO = {
         "color": None,
         "connected": False,
     },
-    "tilt": {"roll": 0, "pitch": 0, "yaw": 0},
+    "tilt": {"roll": 0, "pitch": 0},
     "distance": None,
     "lane_cmd_index": [0, 0, 0],
 }

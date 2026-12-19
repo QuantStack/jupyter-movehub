@@ -45,7 +45,7 @@ export const defaultDeviceInfo: DeviceInfo = {
     D: { action: '', value: 0 },
     LED: { action: '', value: 0 }
   },
-  tilt: { roll: 0, pitch: 0, yaw: 0 },
+  tilt: { roll: 0, pitch: 0 },
   distance: Number.MAX_SAFE_INTEGER,
   rssi: 0,
   color: '',
@@ -79,7 +79,7 @@ export class MoveHub extends BluetoothManager.Device {
       input: null,
       speed: 0,
       turnAngle: 0,
-      tilt: { roll: 0, pitch: 0, yaw: 0 },
+      tilt: { roll: 0, pitch: 0 },
       forceState: null,
       updateInputMode: (controlData: ControlData) => null,
       controlUpdateTime: undefined,

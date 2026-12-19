@@ -381,18 +381,20 @@ export class Hub {
         break;
       }
       case IO_TYPE_INTERNAL_TILT: {
+        // Mode 0 (2-axis angle) reports roll and pitch in degrees as two
+        // signed bytes. The Move Hub tilt sensor is accelerometer-based:
+        // rotation around the gravity axis (yaw) is not observable, so no
+        // yaw is parsed or reported.
         const roll = data.readInt8(4);
         const pitch = data.readInt8(5);
-        const yaw = data.readInt8(6);
 
         /**
          * @event Hub#tilt
          * @param tilt {object}
          * @param tilt.roll {number}
          * @param tilt.pitch {number}
-         * @param tilt.yaw {number}
          */
-        this.emit('tilt', { roll, pitch, yaw });
+        this.emit('tilt', { roll, pitch });
         break;
       }
       case IO_TYPE_EXTERNAL_TACHO_MOTOR:
@@ -639,7 +641,9 @@ export class Hub {
   /**
    * Subscribe for sensor notifications
    * @param {string|number} port - e.g. call `.subscribe('C')` if you have your distance/color sensor on port C.
-   * @param {number} [option=0] Unknown meaning. Needs to be 0 for distance/color, 2 for motors, 8 for tilt
+   * @param {number} [option=0] The port mode to subscribe to (byte 5 of the
+   * Port Input Format Setup message): 0 for the tilt sensor 2-axis angle,
+   * 2 for motor position, 8 for the vision sensor color & distance.
    * @param {function} [callback]
    */
   subscribe(port: string | number, option: number = 0, callback?: () => void) {
@@ -671,7 +675,8 @@ export class Hub {
   /**
    * Unsubscribe from sensor notifications
    * @param {string|number} port
-   * @param {number} [option=0] Unknown meaning. Needs to be 0 for distance/color, 2 for motors, 8 for tilt
+   * @param {number} [option=0] The port mode to unsubscribe from, see
+   * `subscribe`.
    * @param {function} [callback]
    */
   unsubscribe(port: string | number, option: number = 0, callback: () => void) {
@@ -748,7 +753,10 @@ export class Hub {
           this.subscribe(parseInt(port, 10), 8);
           break;
         case IO_TYPE_INTERNAL_TILT:
-          this.subscribe(parseInt(port, 10), 4);
+          // Mode 0: 2-axis angle (roll and pitch in degrees). The Move Hub
+          // tilt sensor cannot report yaw (rotation around the gravity
+          // axis is not observable from an accelerometer).
+          this.subscribe(parseInt(port, 10), 0);
           break;
         case IO_TYPE_EXTERNAL_TACHO_MOTOR:
         case IO_TYPE_INTERNAL_TACHO_MOTOR:

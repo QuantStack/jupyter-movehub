@@ -45,6 +45,9 @@ function PitchRowYaw({
  * The built-in sensors of the Move Hub. Color and distance sensors are not
  * shown here: they can be attached to any port (several at once), so each
  * of them gets its own port card (see VisionSensorCard).
+ *
+ * Only roll and pitch are displayed: the tilt sensor is accelerometer-based
+ * and cannot observe yaw (rotation around the gravity axis).
  */
 export default function Sensors({ device }: IMoveHubPanelProps) {
   const [deviceState, setDeviceState] = useState<DeviceInfo>(defaultDeviceInfo);
@@ -76,7 +79,6 @@ export default function Sensors({ device }: IMoveHubPanelProps) {
       <div className="dashboard-card-subtitle">Tilt</div>
       <PitchRowYaw label="Roll" value={tilt?.roll} range={180} />
       <PitchRowYaw label="Pitch" value={tilt?.pitch} range={90} />
-      <PitchRowYaw label="Yaw" value={tilt?.yaw} range={180} />
     </section>
   );
 }
